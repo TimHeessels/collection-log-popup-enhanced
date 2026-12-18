@@ -16,6 +16,8 @@ import com.snakesteak.collectionlogpopupenhanced.rarity.LocalRarityDatasetLoader
 import com.snakesteak.collectionlogpopupenhanced.rarity.PreviewTier;
 import com.snakesteak.collectionlogpopupenhanced.rarity.RarityResolver;
 import com.snakesteak.collectionlogpopupenhanced.rarity.RarityResult;
+import com.snakesteak.collectionlogpopupenhanced.rarity.RarityTier;
+import com.snakesteak.collectionlogpopupenhanced.sound.SoundManager;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -143,6 +145,9 @@ public class CollectionLogPopupEnhancedPlugin extends Plugin
 
 	@Inject
 	private EventBus eventBus;
+
+	@Inject
+	private SoundManager soundManager;
 
 	@Inject
 	private OverlayManager overlayManager;
@@ -284,10 +289,36 @@ public class CollectionLogPopupEnhancedPlugin extends Plugin
 			clientThread.invoke(client::refreshChat);
 		}
 
+		RarityTier soundChoiceTier = soundChoiceTier(configChanged.getKey());
+		if (soundChoiceTier != null)
+		{
+			// Lets the newly chosen sound be heard straight from the config panel.
+			soundManager.preview(soundChoiceTier);
+		}
+
 		if (isCoxSettingTurnedOn(configChanged) && isCoxCensorEnabled())
 		{
 			clientThread.invoke(() -> client.addChatMessage(ChatMessageType.GAMEMESSAGE, "",
 				coxCensorConflictWarning(), null));
+		}
+	}
+
+	private static RarityTier soundChoiceTier(String key)
+	{
+		switch (key)
+		{
+			case "soundEffectCommon":
+				return RarityTier.COMMON;
+			case "soundEffectUncommon":
+				return RarityTier.UNCOMMON;
+			case "soundEffectRare":
+				return RarityTier.RARE;
+			case "soundEffectVeryRare":
+				return RarityTier.VERY_RARE;
+			case "soundEffectPet":
+				return RarityTier.PET;
+			default:
+				return null;
 		}
 	}
 

@@ -3,8 +3,6 @@ package com.snakesteak.collectionlogpopupenhanced.sound;
 import com.snakesteak.collectionlogpopupenhanced.CollectionLogPopupEnhancedConfig;
 import com.snakesteak.collectionlogpopupenhanced.rarity.RarityTier;
 import java.io.File;
-import java.util.EnumMap;
-import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -17,7 +15,9 @@ import net.runelite.client.audio.AudioPlayer;
  * {@link RarityTier} - the same tier-cue approach other RuneLite audio plugins use, built on the
  * client's shared {@link AudioPlayer} rather than a plugin-owned audio line.
  *
- * <p>Users can override any tier's bundled clip by placing a same-named .wav in
+ * <p>Each tier plays the {@link SoundEffect} chosen for it in the config (its own by default).
+ *
+ * <p>Users can override any bundled clip by placing a same-named .wav in
  * {@link #SOUNDS_DIR}, mirroring the override pattern core's own Notifier uses for the
  * notification sound.
  *
@@ -29,17 +29,6 @@ import net.runelite.client.audio.AudioPlayer;
 public class SoundManager
 {
 	private static final File SOUNDS_DIR = new File(RuneLite.RUNELITE_DIR, "collection-log-popup-enhanced/sounds");
-	private static final Map<RarityTier, String> SOUND_FILENAME_BY_TIER = new EnumMap<>(RarityTier.class);
-
-	static
-	{
-		SOUND_FILENAME_BY_TIER.put(RarityTier.COMMON, "common.wav");
-		SOUND_FILENAME_BY_TIER.put(RarityTier.UNCOMMON, "uncommon.wav");
-		SOUND_FILENAME_BY_TIER.put(RarityTier.RARE, "rare.wav");
-		SOUND_FILENAME_BY_TIER.put(RarityTier.VERY_RARE, "very_rare.wav");
-		SOUND_FILENAME_BY_TIER.put(RarityTier.PET, "pet.wav");
-	}
-
 	private final AudioPlayer audioPlayer;
 	private final CollectionLogPopupEnhancedConfig config;
 	private final ScheduledExecutorService executor;
@@ -65,10 +54,52 @@ public class SoundManager
 			return;
 		}
 
-		String filename = SOUND_FILENAME_BY_TIER.get(tier);
+		playAsync(tier, volume);
+	}
+
+	/**
+	 * Plays a tier's sound even when that tier's audio is switched off, so a newly chosen sound can be
+	 * heard from the config panel. Still silent at volume 0.
+	 */
+	public void preview(RarityTier tier)
+	{
+		int volume = volume(tier);
+		if (volume > 0)
+		{
+			playAsync(tier, volume);
+		}
+	}
+
+	private void playAsync(RarityTier tier, int volume)
+	{
+		String filename = filenameFor(tier, config);
 		float gain = gain(volume);
 		// Called from the overlay's render; AudioPlayer reads the file and opens the line synchronously.
 		executor.execute(() -> playNow(tier, filename, gain));
+	}
+
+	/** The .wav a tier plays: the sound chosen for it in the config, by its bundled filename. */
+	static String filenameFor(RarityTier tier, CollectionLogPopupEnhancedConfig config)
+	{
+		return effect(tier, config).getFilename();
+	}
+
+	private static SoundEffect effect(RarityTier tier, CollectionLogPopupEnhancedConfig config)
+	{
+		switch (tier)
+		{
+			case COMMON:
+				return config.soundEffectCommon();
+			case UNCOMMON:
+				return config.soundEffectUncommon();
+			case RARE:
+				return config.soundEffectRare();
+			case VERY_RARE:
+				return config.soundEffectVeryRare();
+			case PET:
+			default:
+				return config.soundEffectPet();
+		}
 	}
 
 	private void playNow(RarityTier tier, String filename, float gain)

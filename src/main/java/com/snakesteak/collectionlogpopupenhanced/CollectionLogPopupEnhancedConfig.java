@@ -9,6 +9,7 @@ import com.snakesteak.collectionlogpopupenhanced.overlay.RightPanelStat;
 import com.snakesteak.collectionlogpopupenhanced.overlay.TextRenderMode;
 import com.snakesteak.collectionlogpopupenhanced.rarity.PreviewTier;
 import com.snakesteak.collectionlogpopupenhanced.rarity.RarityBasis;
+import com.snakesteak.collectionlogpopupenhanced.sound.SoundEffect;
 import java.awt.Color;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
@@ -218,12 +219,24 @@ public interface CollectionLogPopupEnhancedConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "soundEffectCommon",
+		name = "Common sound",
+		description = "Which sound plays on common unlocks. A same-named .wav in the custom sounds folder replaces it.",
+		position = 2,
+		section = audioSection
+	)
+	default SoundEffect soundEffectCommon()
+	{
+		return SoundEffect.COMMON;
+	}
+
 	@Range(min = 0, max = 100)
 	@ConfigItem(
 		keyName = "soundVolumeCommon",
 		name = "Common volume",
 		description = "Common sound volume",
-		position = 2,
+		position = 3,
 		section = audioSection
 	)
 	default int soundVolumeCommon()
@@ -235,7 +248,7 @@ public interface CollectionLogPopupEnhancedConfig extends Config
 		keyName = "soundEnabledUncommon",
 		name = "Play audio for uncommon unlocks",
 		description = "Play a sound on uncommon unlocks",
-		position = 3,
+		position = 4,
 		section = audioSection
 	)
 	default boolean soundEnabledUncommon()
@@ -243,12 +256,24 @@ public interface CollectionLogPopupEnhancedConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "soundEffectUncommon",
+		name = "Uncommon sound",
+		description = "Which sound plays on uncommon unlocks. A same-named .wav in the custom sounds folder replaces it.",
+		position = 5,
+		section = audioSection
+	)
+	default SoundEffect soundEffectUncommon()
+	{
+		return SoundEffect.UNCOMMON;
+	}
+
 	@Range(min = 0, max = 100)
 	@ConfigItem(
 		keyName = "soundVolumeUncommon",
 		name = "Uncommon volume",
 		description = "Uncommon sound volume",
-		position = 4,
+		position = 6,
 		section = audioSection
 	)
 	default int soundVolumeUncommon()
@@ -260,7 +285,7 @@ public interface CollectionLogPopupEnhancedConfig extends Config
 		keyName = "soundEnabledRare",
 		name = "Play audio for rare unlocks",
 		description = "Play a sound on rare unlocks",
-		position = 5,
+		position = 7,
 		section = audioSection
 	)
 	default boolean soundEnabledRare()
@@ -268,12 +293,24 @@ public interface CollectionLogPopupEnhancedConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "soundEffectRare",
+		name = "Rare sound",
+		description = "Which sound plays on rare unlocks. A same-named .wav in the custom sounds folder replaces it.",
+		position = 8,
+		section = audioSection
+	)
+	default SoundEffect soundEffectRare()
+	{
+		return SoundEffect.RARE;
+	}
+
 	@Range(min = 0, max = 100)
 	@ConfigItem(
 		keyName = "soundVolumeRare",
 		name = "Rare volume",
 		description = "Rare sound volume",
-		position = 6,
+		position = 9,
 		section = audioSection
 	)
 	default int soundVolumeRare()
@@ -285,7 +322,7 @@ public interface CollectionLogPopupEnhancedConfig extends Config
 		keyName = "soundEnabledVeryRare",
 		name = "Play audio for very rare unlocks",
 		description = "Play a sound on very rare unlocks",
-		position = 7,
+		position = 10,
 		section = audioSection
 	)
 	default boolean soundEnabledVeryRare()
@@ -293,12 +330,24 @@ public interface CollectionLogPopupEnhancedConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "soundEffectVeryRare",
+		name = "Very rare sound",
+		description = "Which sound plays on very rare unlocks. A same-named .wav in the custom sounds folder replaces it.",
+		position = 11,
+		section = audioSection
+	)
+	default SoundEffect soundEffectVeryRare()
+	{
+		return SoundEffect.VERY_RARE;
+	}
+
 	@Range(min = 0, max = 100)
 	@ConfigItem(
 		keyName = "soundVolumeVeryRare",
 		name = "Very rare volume",
 		description = "Very rare sound volume",
-		position = 8,
+		position = 12,
 		section = audioSection
 	)
 	default int soundVolumeVeryRare()
@@ -310,7 +359,7 @@ public interface CollectionLogPopupEnhancedConfig extends Config
 		keyName = "soundEnabledPet",
 		name = "Play audio for pets",
 		description = "Play a sound on new pets",
-		position = 9,
+		position = 13,
 		section = audioSection
 	)
 	default boolean soundEnabledPet()
@@ -318,12 +367,24 @@ public interface CollectionLogPopupEnhancedConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "soundEffectPet",
+		name = "Pet sound",
+		description = "Which sound plays on new pets. A same-named .wav in the custom sounds folder replaces it.",
+		position = 14,
+		section = audioSection
+	)
+	default SoundEffect soundEffectPet()
+	{
+		return SoundEffect.PET;
+	}
+
 	@Range(min = 0, max = 100)
 	@ConfigItem(
 		keyName = "soundVolumePet",
 		name = "Pet volume",
 		description = "Pet sound volume",
-		position = 10,
+		position = 15,
 		section = audioSection
 	)
 	default int soundVolumePet()

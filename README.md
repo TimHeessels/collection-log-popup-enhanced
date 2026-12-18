@@ -120,6 +120,7 @@ Want to use your own sound effects instead? Place any or all '.wav' files into '
 
 And it will use your sound instead! (See 'Testing' on how to test if your audio works)
 (Note: if it doesn't play a sound and the spelling is correct, your audio file is not supported, try another.)
+(Note: on some Linux setups, for example the Bolt launcher, a sound between 1 and 2 seconds long gets cut off after its first second. Keep custom sounds under 1 second, or 2 seconds or longer; adding a bit of silence at the end works.)
 
 # Chambers of Xerics - Delay
 Inspired by CoX sensor plugin, you can toggle these settings to wait for opening the chest before:

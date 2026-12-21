@@ -7,6 +7,7 @@ import com.snakesteak.collectionlogpopupenhanced.overlay.PanelStyle;
 import com.snakesteak.collectionlogpopupenhanced.overlay.RarityEffectsLevel;
 import com.snakesteak.collectionlogpopupenhanced.overlay.RightPanelStat;
 import com.snakesteak.collectionlogpopupenhanced.overlay.TextRenderMode;
+import com.snakesteak.collectionlogpopupenhanced.rarity.GroundItemsTier;
 import com.snakesteak.collectionlogpopupenhanced.rarity.PreviewTier;
 import com.snakesteak.collectionlogpopupenhanced.rarity.RarityBasis;
 import com.snakesteak.collectionlogpopupenhanced.sound.SoundChoice;
@@ -59,7 +60,8 @@ public interface CollectionLogPopupEnhancedConfig extends Config
 	@ConfigSection(
 		name = "Audio",
 		description = "Sounds played on new unlocks",
-		position = 2
+		position = 2,
+		closedByDefault = true
 	)
 	String audioSection = "audioSection";
 
@@ -88,16 +90,24 @@ public interface CollectionLogPopupEnhancedConfig extends Config
 	@ConfigSection(
 		name = "Text colours",
 		description = "Caption and statistic text colours",
-		position = 6
+		position = 6,
+		closedByDefault = true
 	)
 	String textColoursSection = "textColoursSection";
 
 	@ConfigSection(
 		name = "Chambers of Xeric censor",
 		description = "Hide CoX purples until the chest is opened",
-		position = 10
+		position = 11
 	)
 	String tweaksSection = "tweaksSection";
+
+	@ConfigSection(
+		name = "Valuable drops",
+		description = "Show the popup for valuable loot that isn't a new collection log slot",
+		position = 10
+	)
+	String valuableSection = "valuableSection";
 
 	@ConfigItem(
 		keyName = "previewTier",
@@ -611,5 +621,30 @@ public interface CollectionLogPopupEnhancedConfig extends Config
 	default CoxChatCensorMode coxChatCensor()
 	{
 		return CoxChatCensorMode.OFF;
+	}
+
+	@ConfigItem(
+		keyName = "valuableDropPopups",
+		name = "Valuable drop popups",
+		description = "Show the popup for valuable loot too. A new collection log slot only ever shows as a collection log popup."
+			+ " Needs the Loot Tracker plugin enabled.",
+		position = 0,
+		section = valuableSection
+	)
+	default boolean valuableDropPopups()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "valuableDropMinTier",
+		name = "Minimum value",
+		description = "The Ground Items value tier a drop has to reach to show a popup",
+		position = 1,
+		section = valuableSection
+	)
+	default GroundItemsTier valuableDropMinTier()
+	{
+		return GroundItemsTier.HIGH;
 	}
 }

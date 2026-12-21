@@ -188,4 +188,27 @@ public class CollectionLogOverlayHoldTest
 		verify(soundManager, times(1)).play(RarityTier.VERY_RARE);
 		verify(soundManager, never()).play(RarityTier.RARE);
 	}
+
+	/** Loot never delays a clog popup beyond the one already on screen. */
+	@Test
+	public void clogUnlockJumpsQueuedValuableDrops() throws InterruptedException
+	{
+		overlay.enqueueValuable("Dragon bones", 1, 300, RarityTier.UNCOMMON, 900_000, false, null, null, null, null, null, List.of());
+		renderFrame();
+		overlay.enqueueValuable("Dragon warhammer", 1, 1, RarityTier.RARE, 30_000_000, false, null, null, null, null, null, List.of());
+		enqueue("Twisted bow", RarityTier.VERY_RARE, false);
+
+		// Expiring the current item and showing the next take a frame each.
+		for (int i = 0; i < 2; i++)
+		{
+			Thread.sleep(TOTAL_ANIMATION_MILLIS);
+			renderFrame();
+			renderFrame();
+		}
+
+		InOrder order = inOrder(soundManager);
+		order.verify(soundManager).play(RarityTier.UNCOMMON);
+		order.verify(soundManager).play(RarityTier.VERY_RARE);
+		order.verify(soundManager).play(RarityTier.RARE);
+	}
 }

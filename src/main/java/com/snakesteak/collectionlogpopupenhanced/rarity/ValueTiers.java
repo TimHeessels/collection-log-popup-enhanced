@@ -52,7 +52,7 @@ public class ValueTiers
 	 * @return the Ground Items price for {@code tier}, or that plugin's default where the user never
 	 *         set one - an unset key reads null rather than the default.
 	 */
-	private int groundItemsPrice(GroundItemsTier tier)
+	public int groundItemsPrice(GroundItemsTier tier)
 	{
 		Integer price = configManager.getConfiguration(GroundItemsTier.CONFIG_GROUP, tier.getPriceKey(), Integer.class);
 		return price != null ? Math.max(0, price) : tier.getDefaultPrice();

@@ -300,6 +300,14 @@ public class RarityResolver
 		return probability != null ? 1 - probability : null;
 	}
 
+	/**
+	 * @return the tier {@code price} reaches on the configured gp cutoffs alone, whatever the basis
+	 */
+	public RarityTier tierForValue(long price)
+	{
+		return bucketByThreshold(price);
+	}
+
 	// Reads config on every call, so an edited threshold takes effect on the next unlock.
 	private RarityTier bucketByThreshold(long price)
 	{

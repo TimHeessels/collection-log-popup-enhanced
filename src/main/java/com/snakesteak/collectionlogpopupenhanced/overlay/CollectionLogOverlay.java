@@ -27,13 +27,12 @@ import java.math.RoundingMode;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.util.ArrayDeque;
 import java.util.Arrays;
-import java.util.Deque;
 import java.util.EnumMap;
 import java.util.DoubleSummaryStatistics;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -112,6 +111,7 @@ public class CollectionLogOverlay extends Overlay
 	private static final float PROGRESS_BAR_TRACK_DARKNESS_SCALE = 0.5f;
 
 	private static final String CAPTION_TEXT = "Collection Log";
+	private static final String VALUABLE_CAPTION_TEXT = "Valuable Drop";
 	private static final int BASE_CAPTION_BASELINE_Y = 22;
 
 	// The colour picker offers an alpha slider, but the panel art rebuilds every pixel from the
@@ -193,7 +193,8 @@ public class CollectionLogOverlay extends Overlay
 	private final Map<RarityTier, Color> nameColors = new EnumMap<>(RarityTier.class);
 
 	// Only ever written/read from the client thread, so no synchronization is needed.
-	private final Deque<PendingItem> queue = new ArrayDeque<>();
+	// A List as well as a queue, so a clog unlock can be inserted ahead of queued valuable drops.
+	private final LinkedList<PendingItem> queue = new LinkedList<>();
 
 	private PendingItem current;
 	private long notificationStartMillis;
@@ -512,8 +513,31 @@ public class CollectionLogOverlay extends Overlay
 		// batch - the only one that plays a sound when bulkUnlockSfx is on. A held item can't claim
 		// this: it shows later, so #releaseHeld works it out again at the point it's let through.
 		boolean batchStart = !held && queue.isEmpty() && current == null;
-		queue.addLast(new PendingItem(itemName, itemId, tier, price, highAlch, compPercent, killCount,
-			killCountKind, killCountSource, secondaryKillCount, dropProbability, ambiguousDropRates, batchStart, held, false));
+		PendingItem item = new PendingItem(itemName, itemId, tier, price, highAlch, compPercent, killCount,
+			killCountKind, killCountSource, secondaryKillCount, dropProbability, ambiguousDropRates, false, 1,
+			batchStart, held, false);
+		// Ahead of any queued valuable drop, so loot never delays a clog popup.
+		int firstValuable = 0;
+		while (firstValuable < queue.size() && !queue.get(firstValuable).isValuable())
+		{
+			firstValuable++;
+		}
+		queue.add(firstValuable, item);
+	}
+
+	/**
+	 * Queues a valuable loot popup. Never held, and always behind every queued clog unlock.
+	 *
+	 * @param value the whole stack's value, shown in place of the single item's price
+	 */
+	public void enqueueValuable(String itemName, int itemId, int quantity, RarityTier tier, long value, boolean highAlch,
+		Double compPercent, Integer killCount, KillCountKind killCountKind, String killCountSource,
+		Double dropProbability, List<DropRateResolver.SourceRate> ambiguousDropRates)
+	{
+		boolean batchStart = queue.isEmpty() && current == null;
+		queue.addLast(new PendingItem(itemName, itemId, tier, value, highAlch, compPercent, killCount,
+			killCountKind, killCountSource, null, dropProbability, ambiguousDropRates, true, quantity,
+			batchStart, false, false));
 	}
 
 	public void clear()
@@ -840,7 +864,7 @@ public class CollectionLogOverlay extends Overlay
 		drawOutlinedString(graphics, caption, captionX, captionBaselineY, opaque(config.colourCaption()));
 
 		int maxNameWidth = panelWidth - 2 * nameSideMargin;
-		FittedName fittedName = fitName(graphics, current.getItemName(), nameFont, maxNameWidth, nameFontMinSize);
+		FittedName fittedName = fitName(graphics, displayName(current), nameFont, maxNameWidth, nameFontMinSize);
 		graphics.setFont(fittedName.getFont());
 		int nameX = (panelWidth - graphics.getFontMetrics().stringWidth(fittedName.getText())) / 2;
 		drawOutlinedString(graphics, fittedName.getText(), nameX, nameBaselineY, nameColors.get(current.getTier()));
@@ -867,9 +891,15 @@ public class CollectionLogOverlay extends Overlay
 
 	private String caption()
 	{
-		return config.showRarityInCaption()
-			? current.getTier().getLabel() + " " + CAPTION_TEXT
-			: CAPTION_TEXT;
+		String text = current.isValuable() ? VALUABLE_CAPTION_TEXT : CAPTION_TEXT;
+		return config.showRarityInCaption() ? current.getTier().getLabel() + " " + text : text;
+	}
+
+	private static String displayName(PendingItem item)
+	{
+		return item.getQuantity() > 1
+			? QuantityFormatter.formatNumber(item.getQuantity()) + " x " + item.getItemName()
+			: item.getItemName();
 	}
 
 	private void drawCompactPanelContent(Graphics2D graphics, Composite original, float fadeAlpha)
@@ -880,7 +910,7 @@ public class CollectionLogOverlay extends Overlay
 		graphics.setFont(captionFont);
 		drawOutlinedString(graphics, caption(), textX, captionBaselineY, opaque(config.colourCaption()));
 
-		FittedName fittedName = fitName(graphics, current.getItemName(), nameFont, textMaxWidth, nameFontMinSize);
+		FittedName fittedName = fitName(graphics, displayName(current), nameFont, textMaxWidth, nameFontMinSize);
 		graphics.setFont(fittedName.getFont());
 		drawOutlinedString(graphics, fittedName.getText(), textX, nameBaselineY, nameColors.get(tier));
 
@@ -893,7 +923,7 @@ public class CollectionLogOverlay extends Overlay
 		setAlpha(graphics, original, fadeAlpha * foregroundOpacity);
 
 		// Unlike extended, there is no divider line for an empty track to stand in for.
-		if (config.showProgressBar())
+		if (config.showProgressBar() && !current.isValuable())
 		{
 			placeCompactProgressBar(tier);
 			drawProgressBar(graphics, original, fadeAlpha);
@@ -999,7 +1029,8 @@ public class CollectionLogOverlay extends Overlay
 		graphics.fillRect(progressBarX, progressBarTopY, progressBarWidth, progressBarHeight);
 		setAlpha(graphics, original, fadeAlpha * foregroundOpacity);
 
-		if (!config.showProgressBar())
+		// Loot isn't a clog slot, so the clog's completion doesn't belong on it.
+		if (!config.showProgressBar() || current.isValuable())
 		{
 			return;
 		}
@@ -1410,6 +1441,9 @@ public class CollectionLogOverlay extends Overlay
 		private final Integer secondaryKillCount;
 		private final Double dropProbability;
 		private final List<DropRateResolver.SourceRate> ambiguousDropRates;
+		// A valuable loot popup rather than a clog unlock; price then holds the whole stack's value.
+		private final boolean valuable;
+		private final int quantity;
 		@Setter
 		private boolean batchStart;
 		@Setter

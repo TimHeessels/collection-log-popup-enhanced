@@ -18,6 +18,7 @@ import com.snakesteak.collectionlogpopupenhanced.rarity.RarityResolver;
 import com.snakesteak.collectionlogpopupenhanced.rarity.RarityResult;
 import com.snakesteak.collectionlogpopupenhanced.rarity.RarityTier;
 import com.snakesteak.collectionlogpopupenhanced.sound.SoundManager;
+import com.snakesteak.collectionlogpopupenhanced.valuable.ValuableDropTracker;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -90,6 +91,10 @@ public class CollectionLogPopupEnhancedPlugin extends Plugin
 	private static final String GAME_SETTING_WARNING_PREFIX = WARNING_COLOUR_TAG + "Collection Log Popup Enhanced: please turn on ";
 	private static final String CHAT_SETTING_NAME = "'Collection log - New addition notification'";
 	private static final String POPUP_SETTING_NAME = "'Collection log - New addition popup'";
+
+	private static final String LOOT_TRACKER_PLUGIN_CLASS = "net.runelite.client.plugins.loottracker.LootTrackerPlugin";
+	private static final String LOOT_TRACKER_DISABLED_WARNING = WARNING_COLOUR_TAG + "Collection Log Popup Enhanced: please turn on"
+		+ " the Loot Tracker plugin, or valuable drop popups won't show.</col>";
 
 	private static final String COX_CENSOR_PLUGIN_CLASS = "com.coxspecialloothider.CoxSpecialLootHiderPlugin";
 	private static final String COX_CENSOR_CONFLICT_WARNING = WARNING_COLOUR_TAG + "Collection Log Popup Enhanced: please turn off"
@@ -167,6 +172,9 @@ public class CollectionLogPopupEnhancedPlugin extends Plugin
 	@Inject
 	private PluginManager pluginManager;
 
+	@Inject
+	private ValuableDropTracker valuableDropTracker;
+
 	private PreviewTier previousPreviewTier = PreviewTier.NONE;
 
 	// The real notification title while it is swapped for SPOOFED_NOTIFICATION_TITLE, else null.
@@ -187,6 +195,8 @@ public class CollectionLogPopupEnhancedPlugin extends Plugin
 		eventBus.register(itemIdResolver);
 		eventBus.register(killCountTracker);
 		eventBus.register(coxChatCensor);
+		eventBus.register(valuableDropTracker);
+		valuableDropTracker.setListener(this::handleValuableDrop);
 		collectionLogOverlay.setReleasedFullyOpenListener(this::onReleasedPopupFullyOpen);
 		overlayManager.add(collectionLogOverlay);
 		localDropRateDatasetLoader.load();
@@ -203,6 +213,7 @@ public class CollectionLogPopupEnhancedPlugin extends Plugin
 		eventBus.unregister(itemIdResolver);
 		eventBus.unregister(killCountTracker);
 		eventBus.unregister(coxChatCensor);
+		eventBus.unregister(valuableDropTracker);
 		overlayManager.remove(collectionLogOverlay);
 		// shutDown runs on the Swing thread; widgets, varcs and chat belong to the client thread.
 		clientThread.invoke(() ->
@@ -212,6 +223,7 @@ public class CollectionLogPopupEnhancedPlugin extends Plugin
 			// Unregistering stops new messages, but the tracker is a @Singleton - Guice returns this same
 			// instance when the plugin is re-enabled, so the stored count has to be dropped explicitly.
 			killCountTracker.reset();
+			valuableDropTracker.reset();
 			itemIdResolver.reset();
 			collectionLogOverlay.clear();
 			// Only ever undoes this plugin's own hide - never something the game hid.
@@ -299,6 +311,11 @@ public class CollectionLogPopupEnhancedPlugin extends Plugin
 			}
 		}
 
+		if ("valuableDropPopups".equals(configChanged.getKey()) && config.valuableDropPopups())
+		{
+			clientThread.invoke(this::warnIfLootTrackerDisabled);
+		}
+
 		if (isCoxSettingTurnedOn(configChanged) && isCoxCensorEnabled())
 		{
 			clientThread.invoke(() -> client.addChatMessage(ChatMessageType.GAMEMESSAGE, "",
@@ -329,8 +346,22 @@ public class CollectionLogPopupEnhancedPlugin extends Plugin
 	 */
 	private boolean isCoxCensorEnabled()
 	{
+		return isPluginEnabled(COX_CENSOR_PLUGIN_CLASS);
+	}
+
+	// Loot Tracker posts the LootReceived events valuable drops are read from; with it off nothing arrives.
+	private void warnIfLootTrackerDisabled()
+	{
+		if (config.valuableDropPopups() && !isPluginEnabled(LOOT_TRACKER_PLUGIN_CLASS))
+		{
+			client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", LOOT_TRACKER_DISABLED_WARNING, null);
+		}
+	}
+
+	private boolean isPluginEnabled(String className)
+	{
 		return pluginManager.getPlugins().stream()
-			.filter(plugin -> COX_CENSOR_PLUGIN_CLASS.equals(plugin.getClass().getName()))
+			.filter(plugin -> className.equals(plugin.getClass().getName()))
 			.anyMatch(pluginManager::isPluginEnabled);
 	}
 
@@ -563,6 +594,7 @@ public class CollectionLogPopupEnhancedPlugin extends Plugin
 				warnOnFirstTick = false;
 				warnIfGameSettingsMissing(missingGameSettings(collectionSetting));
 				warnIfCoxCensorConflicts();
+				warnIfLootTrackerDisabled();
 			}
 		}
 
@@ -628,6 +660,7 @@ public class CollectionLogPopupEnhancedPlugin extends Plugin
 		if (matcher.matches())
 		{
 			String itemName = Text.removeTags(matcher.group(1));
+			valuableDropTracker.onCollectionLogUnlock(itemName);
 			handleNewCollectionLogItem(null, itemName, true);
 		}
 	}
@@ -764,6 +797,33 @@ public class CollectionLogPopupEnhancedPlugin extends Plugin
 		collectionLogOverlay.enqueue(itemName, result.getItemId(), result.getTier(), result.getPrice(), result.isHighAlch(),
 			result.getCompPercent(), killCount, killCountKind, source,
 			kill != null ? kill.getSecondaryCount() : null, dropProbability, ambiguousDropRates, held);
+	}
+
+	private void handleValuableDrop(ValuableDropTracker.ValuableDrop drop)
+	{
+		String itemName = drop.getItemName();
+		RarityResult result = rarityResolver.resolve(drop.getItemId(), itemName);
+		// Tiered on the stack's value whatever the rarity basis - a drop has no completion to rank on.
+		RarityTier tier = rarityResolver.tierForValue(drop.getValue());
+
+		String lootSource = drop.getSource();
+		KillCountTracker.RecentKill kill = lootSource != null ? killCountTracker.killCountFor(List.of(lootSource)) : null;
+		DropRateResolver.SourceRate sourceRate = lootSource != null ? dropRateResolver.dropRateFor(lootSource, itemName) : null;
+		Double dropProbability = sourceRate != null && sourceRate.getMaxProbability() == null
+			? sourceRate.getProbability()
+			: null;
+		List<DropRateResolver.SourceRate> rangeRates = sourceRate != null && dropProbability == null
+			? List.of(sourceRate)
+			: List.of();
+
+		log.debug("Valuable drop {} x '{}' (id {}) from {} worth {} -> {} (kill count {}, drop probability {})",
+			drop.getQuantity(), itemName, drop.getItemId(), lootSource, drop.getValue(), tier,
+			kill != null ? kill.getKillCount() : null, dropProbability);
+
+		collectionLogOverlay.enqueueValuable(itemName, drop.getItemId(), drop.getQuantity(), tier, drop.getValue(),
+			result.isHighAlch(), result.getCompPercent(),
+			kill != null ? kill.getKillCount() : null, kill != null ? kill.getKind() : null,
+			kill != null ? kill.getSource() : null, dropProbability, rangeRates);
 	}
 
 	@Provides
